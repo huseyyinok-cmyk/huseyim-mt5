@@ -1,0 +1,97 @@
+//+------------------------------------------------------------------+
+//|             RSI_MACD_Consolidation_MA_v1.mq5                     |
+//|        Parça 1: Temel yapı + gün filtresi + pozisyon sayacı      |
+//+------------------------------------------------------------------+
+#property strict
+#include <Trade/Trade.mqh>
+#include <Trade/PositionInfo.mqh>
+
+//==================== GLOBAL NESNELER / DEĞİŞKENLER =================
+CTrade         trade;
+CPositionInfo  pos;
+MqlTick        e_tick;          // <- SymbolInfoTick için gerekli
+
+datetime e_LastStartTime = 0;
+
+//========================= GİRİŞ PARAMETRELERİ ======================
+input int  InpMagic = 123456;   // EA'nin magic number'ı
+input bool InpMon   = true;
+input bool InpTue   = true;
+input bool InpWed   = true;
+input bool InpThu   = true;
+input bool InpFri   = true;
+
+//================== POZİSYON SAYACI (Sembol+Magic filtreli) =========
+int MyOpenPositionsCount()
+{
+   int cnt   = 0;
+   int total = PositionsTotal();
+
+   for(int i = total - 1; i >= 0; --i)
+   {
+      if(!pos.SelectByIndex(i))
+         continue;
+
+      if(pos.Symbol() != _Symbol)
+         continue;
+
+      if(pos.Magic() != (long)InpMagic)
+         continue;
+
+      cnt++;
+   }
+   return cnt;
+}
+
+//============================= GÜN FİLTRESİ =========================
+bool IsDayAllowed(int dow)
+{
+   switch(dow)
+   {
+      case 1: return InpMon; // Monday
+      case 2: return InpTue; // Tuesday
+      case 3: return InpWed; // Wednesday
+      case 4: return InpThu; // Thursday
+      case 5: return InpFri; // Friday
+      default: return false; // Hafta sonu
+   }
+}
+
+//=============================== OnInit =============================
+int OnInit()
+{
+   Print("EA baslatildi. Sembol: ", _Symbol, " | Magic: ", InpMagic);
+   Comment("EA aktif\nSembol: ", _Symbol, "\nMagic: ", InpMagic);
+   return(INIT_SUCCEEDED);
+}
+
+//=============================== OnTick =============================
+void OnTick()
+{
+   // Gün filtresi
+   int dow = TimeDayOfWeek(TimeCurrent());
+   if(!IsDayAllowed(dow))
+   {
+      Comment("Bugun islem yok. Gun: ", dow);
+      return;
+   }
+
+   // Tick bilgisi
+   if(!SymbolInfoTick(_Symbol, e_tick))
+      return;
+
+   // Açık pozisyon sayısı
+   int openCount = MyOpenPositionsCount();
+
+   Comment("Açik pozisyon sayisi: ", openCount,
+           "\nGun: ", dow,
+           "\nZaman: ", TimeToString(TimeCurrent(), TIME_SECONDS));
+}
+
+//============================== OnDeinit ============================
+void OnDeinit(const int reason)
+{
+   Comment("");
+   Print("EA durduruldu. Reason: ", reason);
+}
+//+------------------------------------------------------------------+
